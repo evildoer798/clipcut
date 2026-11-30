@@ -1,0 +1,28 @@
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+
+# Python virtual environments & bytecode
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Generated media, caches & runtime outputs
+demo_input/
+demo_output/
+output/
+my_output/
+web_jobs/
+.work/
+*.zip
+*.log
+
+# OS & Editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

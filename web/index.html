@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      document.querySelector('meta[name="color-scheme"]').content =
+        localStorage.getItem("color-scheme") ?? "light dark";
+    } catch {}
+  </script>
+  <title>LumiereClip — AI 图影高光选片与混剪工作台</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <div>
+        <h1 class="brand-title">LumiereClip Studio</h1>
+        <p class="brand-subtitle">AI 视觉选片 · 音乐鼓点卡点 · 图影混剪 Agent</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn btn-ghost"
+        popovertarget="themePopover"
+        aria-label="外观与主题设置"
+      >
+        <span aria-hidden="true">◐</span>
+        <span>外观主题</span>
+      </button>
+
+      <div id="themePopover" popover="auto" class="theme-popover" role="region" aria-label="色彩模式选择">
+        <p class="popover-heading">界面色彩模式</p>
+        <div class="theme-options" role="radiogroup" aria-label="选择主题">
+          <label class="theme-option">
+            <input type="radio" name="theme-mode" value="light dark" checked>
+            <span>跟随系统</span>
+          </label>
+          <label class="theme-option">
+            <input type="radio" name="theme-mode" value="light">
+            <span>浅色模式</span>
+          </label>
+          <label class="theme-option">
+            <input type="radio" name="theme-mode" value="dark">
+            <span>深色模式</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Upload & Director Controls -->
+    <section class="panel composer-panel" aria-labelledby="composerHeading">
+      <div class="panel-header">
+        <h2 id="composerHeading">1. 上传素材与剪辑设定</h2>
+        <button type="button" id="demoSampleBtn" class="btn btn-tonal btn-sm">
+          <span aria-hidden="true">⚡</span>
+          <span>一键体验内置示例</span>
+        </button>
+      </div>
+
+      <form id="clipForm" class="composer-form">
+        <!-- Dropzone -->
+        <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="点击或拖拽上传图片和视频">
+          <input
+            type="file"
+            id="mediaInput"
+            name="files"
+            multiple
+            accept="image/*,video/*,.heic,.heif,.mkv,.mov,.mp4"
+            hidden
+          >
+          <div class="dropzone-prompt">
+            <span class="dropzone-icon" aria-hidden="true">🎞️</span>
+            <p class="dropzone-title">拖拽照片和视频到这里，或点击选择文件</p>
+            <p class="dropzone-hint">支持混传多张 JPG / PNG / WEBP / HEIC 照片与 MP4 / MOV 视频，AI 自动去糊去重并挑选高光</p>
+          </div>
+        </div>
+
+        <!-- Local staged files preview -->
+        <div id="stagedTray" class="staged-tray" hidden>
+          <div class="staged-header">
+            <span id="stagedSummary" class="staged-count">已选 0 个文件</span>
+            <button type="button" id="clearFilesBtn" class="btn-link">清空重选</button>
+          </div>
+          <ul id="stagedList" class="staged-grid" aria-label="待处理素材列表"></ul>
+        </div>
+
+        <!-- Story prompt -->
+        <div class="field">
+          <label for="promptInput" class="field-label">成片主题 / 风格提示（可选）</label>
+          <input
+            type="text"
+            id="promptInput"
+            name="prompt"
+            class="text-input"
+            placeholder="例如：周末海边露营与烟花之夜，温馨有节奏感"
+          >
+        </div>
+
+        <!-- Aspect ratio selector (:has() styled native radios) -->
+        <fieldset class="field fieldset-reset">
+          <legend class="field-label">目标输出画幅</legend>
+          <div class="ratio-grid">
+            <label class="ratio-card">
+              <input type="radio" name="aspect_ratio" value="9:16" checked>
+              <span class="ratio-shape ratio-9-16" aria-hidden="true"></span>
+              <span class="ratio-name">9:16 竖屏</span>
+              <span class="ratio-desc">抖音 / 小红书 / Reels</span>
+            </label>
+            <label class="ratio-card">
+              <input type="radio" name="aspect_ratio" value="16:9">
+              <span class="ratio-shape ratio-16-9" aria-hidden="true"></span>
+              <span class="ratio-name">16:9 横屏</span>
+              <span class="ratio-desc">B站 / YouTube / 影集</span>
+            </label>
+            <label class="ratio-card">
+              <input type="radio" name="aspect_ratio" value="1:1">
+              <span class="ratio-shape ratio-1-1" aria-hidden="true"></span>
+              <span class="ratio-name">1:1 方形</span>
+              <span class="ratio-desc">动态卡片 / 纪念册</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <!-- Sliders with native accent-color -->
+        <div class="sliders-row">
+          <div class="field">
+            <div class="label-row">
+              <label for="maxPhotosRange" class="field-label">最多精选照片</label>
+              <output id="maxPhotosOut" for="maxPhotosRange" class="range-badge">8 张</output>
+            </div>
+            <input type="range" id="maxPhotosRange" name="max_photos" min="2" max="16" value="8">
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="maxClipsRange" class="field-label">最多高光视频段</label>
+              <output id="maxClipsOut" for="maxClipsRange" class="range-badge">6 段</output>
+            </div>
+            <input type="range" id="maxClipsRange" name="max_clips" min="1" max="12" value="6">
+          </div>
+        </div>
+
+        <!-- Optional BGM -->
+        <div class="field">
+          <label for="bgmInput" class="field-label">自定义背景音乐（可选 MP3/WAV）</label>
+          <div class="bgm-picker">
+            <input type="file" id="bgmInput" name="bgm" accept="audio/*" class="file-input-native">
+            <p class="field-help">不上传时将自动生成 112 BPM 温暖和弦节拍配乐，并将镜头切换精准吸附到鼓点</p>
+          </div>
+        </div>
+
+        <div id="formError" class="alert-banner alert-error" role="alert" hidden>
+          <span aria-hidden="true">⚠️</span>
+          <span id="formErrorText"></span>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn btn-primary btn-lg">
+          <span aria-hidden="true">✨</span>
+          <span>开始 AI 智能选片与混剪</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- Right Column: Live Progress & Deliverables Studio -->
+    <section class="panel stage-panel" aria-labelledby="stageHeading">
+      <!-- 1. Idle Welcome State -->
+      <div id="idleView" class="stage-view">
+        <div class="empty-hero">
+          <span class="empty-badge">Local-First Media + Gemini Multimodal</span>
+          <h2 id="stageHeading" tabindex="-1">上传照片与视频，一键生成高光影集</h2>
+          <p class="empty-lead">
+            融合 <strong>AutoClip</strong> 多模态高光挖掘与 <strong>OpenFilm</strong> 视觉自检闭环，全自动完成筛片、选片、卡点与合成。
+          </p>
+
+          <ol class="pipeline-preview" aria-label="AI 剪辑五步流水线">
+            <li>
+              <span class="step-num">01</span>
+              <div>
+                <strong>初筛去废去重</strong>
+                <p>EXIF 自动正立、过滤拍糊废片、pHash 连拍聚类、视频物理分镜</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">02</span>
+              <div>
+                <strong>Gemini 审美选片</strong>
+                <p>多模态打分、识别人物主体焦点坐标、框定视频最佳高光秒数</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">03</span>
+              <div>
+                <strong>音乐鼓点卡点编排</strong>
+                <p>Librosa 提取 BGM 节拍，动静交替排布叙事并吸附切点</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">04</span>
+              <div>
+                <strong>自适应毛玻璃相框</strong>
+                <p>横竖混排零黑边，导出高清精修照片与拍立得质感分享卡</p>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">05</span>
+              <div>
+                <strong>丝滑运镜与 Look 质检</strong>
+                <p>超采样 Ken Burns 推拉摇移 + 原声智能闪避 + 九宫格抽帧验片</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+      </div>
+
+      <!-- 2. Running Progress State -->
+      <div id="runningView" class="stage-view" hidden>
+        <div class="running-card">
+          <div class="running-header">
+            <div>
+              <span class="status-pill status-running">
+                <span class="pulse-dot" aria-hidden="true"></span>
+                <span>AI 正在剪辑中</span>
+              </span>
+              <h2 id="runningHeading" tabindex="-1" class="running-title">正在准备素材...</h2>
+            </div>
+            <span id="progressPct" class="progress-pct">0%</span>
+          </div>
+
+          <progress id="jobProgress" class="native-progress" max="100" value="5">5%</progress>
+
+          <ol id="stepperList" class="live-stepper">
+            <li data-step="1"><span class="s-icon" aria-hidden="true">1</span><span>本地初筛与视频物理分镜</span></li>
+            <li data-step="2"><span class="s-icon" aria-hidden="true">2</span><span>Gemini 多模态审美选片</span></li>
+            <li data-step="3"><span class="s-icon" aria-hidden="true">3</span><span>导演叙事与音乐鼓点卡点</span></li>
+            <li data-step="4"><span class="s-icon" aria-hidden="true">4</span><span>精选照片美化与画幅适配</span></li>
+            <li data-step="5"><span class="s-icon" aria-hidden="true">5</span><span>FFmpeg 运镜合成与 Look 质检</span></li>
+          </ol>
+
+          <div class="log-console" aria-live="polite">
+            <p class="log-title">实时执行日志</p>
+            <ul id="logList" class="log-list"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Completed Studio Results State -->
+      <div id="resultView" class="stage-view" hidden>
+        <div class="result-topbar">
+          <div>
+            <div class="title-with-badge">
+              <h2 id="resultHeading" tabindex="-1" class="result-title">《AI 精选高光混剪》</h2>
+              <span id="qaBadge" class="status-pill status-ok">
+                <span aria-hidden="true">✓</span>
+                <span>Look 质检通过</span>
+              </span>
+            </div>
+            <p id="resultMeta" class="result-meta"></p>
+          </div>
+
+          <div class="result-actions">
+            <a id="downloadZipBtn" href="#" class="btn btn-primary btn-sm" download>
+              <span aria-hidden="true">📦</span>
+              <span>打包下载全部成果 (.zip)</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Anchor-positioned animated underline tablist (modern-web-guidance pattern) -->
+        <nav class="tabs-nav" aria-label="剪辑成果视图切换">
+          <ul class="tab-list" role="tablist">
+            <li class="tab-item active">
+              <button type="button" role="tab" aria-selected="true" data-tab="overview">
+                成片总览
+              </button>
+            </li>
+            <li class="tab-item">
+              <button type="button" role="tab" aria-selected="false" data-tab="photos">
+                精选高光照片 <span id="photoTabCount" class="count-chip">0</span>
+              </button>
+            </li>
+            <li class="tab-item">
+              <button type="button" role="tab" aria-selected="false" data-tab="clips">
+                精彩视频切片 <span id="clipTabCount" class="count-chip">0</span>
+              </button>
+            </li>
+            <li class="tab-item">
+              <button type="button" role="tab" aria-selected="false" data-tab="timeline">
+                时间线与质检
+              </button>
+            </li>
+          </ul>
+        </nav>
+
+        <!-- Tab Panels -->
+        <div id="panel-overview" class="tab-panel" role="tabpanel">
+          <div class="overview-layout">
+            <!-- Dedicated dark surface cinema player (component-specific-light-dark-theme) -->
+            <div class="cinema-stage">
+              <video id="finalVideoPlayer" controls playsinline preload="metadata"></video>
+              <div class="cinema-bar">
+                <span id="videoSpecText">1080×1920 · 30fps</span>
+                <a id="downloadVideoBtn" href="#" download class="btn btn-tonal btn-sm">
+                  <span aria-hidden="true">⬇</span>
+                  <span>单独下载成片 MP4</span>
+                </a>
+              </div>
+            </div>
+
+            <div class="overview-side">
+              <div class="Verification-box">
+                <h3>
+                  <span aria-hidden="true">🔍</span>
+                  <span>OpenFilm Look 视觉自检报告</span>
+                </h3>
+                <p id="qaSummaryText" class="qa-summary"></p>
+                <button type="button" id="openSheetBtn" class="sheet-thumb-btn" aria-label="点击放大查看九宫格抽帧质检图">
+                  <img id="qaSheetThumb" src="" alt="成片 3x3 抽帧质检九宫格">
+                  <span class="zoom-caption">点击放大查看 3×3 抽帧质检图</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="panel-photos" class="tab-panel" role="tabpanel" hidden>
+          <div class="subtoolbar">
+            <p class="subtoolbar-note">已自动剔除模糊与连拍重复照片，并完成色彩锐度优化与主体居中适配</p>
+            <div class="seg-switch" role="group" aria-label="照片展示样式">
+              <button type="button" class="seg-btn active" data-photo-mode="card">画幅适配卡</button>
+              <button type="button" class="seg-btn" data-photo-mode="raw">原比例精修图</button>
+            </div>
+          </div>
+          <div id="photosGallery" class="media-gallery"></div>
+        </div>
+
+        <div id="panel-clips" class="tab-panel" role="tabpanel" hidden>
+          <p class="subtoolbar-note">由 Gemini 多模态识别视频分镜中的最佳动作与情绪高光区间并独立导出</p>
+          <div id="clipsGallery" class="media-gallery clips-gallery"></div>
+        </div>
+
+        <div id="panel-timeline" class="tab-panel" role="tabpanel" hidden>
+          <div class="timeline-list-wrap">
+            <table class="timeline-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>类型</th>
+                  <th>源文件 / 截取区间</th>
+                  <th>卡点时长</th>
+                  <th>运镜 &amp; 转场</th>
+                  <th>评分</th>
+                  <th>AI 画面描述</th>
+                </tr>
+              </thead>
+              <tbody id="timelineTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Native Top-Layer Modal Lightbox (<dialog closedby="any"> + @starting-style) -->
+  <dialog id="mediaLightbox" closedby="any" class="lightbox-dialog" aria-labelledby="lightboxTitle">
+    <div class="lightbox-inner">
+      <header class="lightbox-header">
+        <div>
+          <h3 id="lightboxTitle" class="lightbox-title">预览</h3>
+          <p id="lightboxSub" class="lightbox-sub"></p>
+        </div>
+        <div class="lightbox-controls">
+          <a id="lightboxDownload" href="#" download class="btn btn-tonal btn-sm">
+            <span aria-hidden="true">⬇</span>
+            <span>下载原文件</span>
+          </a>
+          <button type="button" id="lightboxCloseBtn" class="btn btn-ghost btn-sm" aria-label="关闭预览窗口">
+            <span aria-hidden="true">✕</span>
+            <span>关闭</span>
+          </button>
+        </div>
+      </header>
+      <div class="lightbox-body">
+        <img id="lightboxImg" src="" alt="">
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
